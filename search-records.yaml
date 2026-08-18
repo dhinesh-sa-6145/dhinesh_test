@@ -1,0 +1,838 @@
+openapi: 3.1.0
+info:
+  title: Search Records
+  version: "8.0"
+  description: |
+    Retrieve records that match your search criteria within a single Zoho CRM module.
+
+    Source: https://www.zoho.com/crm/developer/docs/api/v8/search-records.html
+
+    Provide exactly one of the mandatory search parameters: `criteria`, `email`,
+    `phone`, or `word`. If more than one is sent, only the highest-priority
+    parameter is processed, in this order: criteria, email, phone, word.
+
+    A single call returns a maximum of 200 records. The Search API can retrieve
+    a maximum of 2,000 matching records across pages. Use `page` and `per_page`
+    to paginate. If the match set exceeds 2,000 records, the API returns
+    `LIMIT_REACHED`.
+
+    Newly created or edited records may return HTTP 204 because of search-index
+    delay. Use the Query API (COQL) when you need records without that delay.
+  contact:
+    name: Zoho CRM API
+    url: https://www.zoho.com/crm/developer/docs/api/v8/search-records.html
+  externalDocs:
+    description: Search Records | Zoho CRM API | V8
+    url: https://www.zoho.com/crm/developer/docs/api/v8/search-records.html
+
+servers:
+  - url: https://www.zohoapis.{dc}/crm/{version}
+    description: API Server URL
+    variables:
+      dc:
+        default: com
+        description: API data-center TLD
+        enum:
+          - com
+          - eu
+          - in
+          - com.au
+          - com.cn
+          - jp
+          - ca
+      version:
+        default: v8
+        description: API version
+
+tags:
+  - name: Search
+    description: Search records in a module by criteria, email, phone, or word.
+
+paths:
+  /{module}/search:
+    get:
+      tags:
+        - Search
+      operationId: searchRecords
+      summary: Search records in a module
+      description: |
+        Search for records in `{module}` using one of `criteria`, `email`,
+        `phone`, or `word`.
+
+        Supported modules include Leads, Accounts, Contacts, Users, Deals,
+        Campaigns, Tasks, Cases, Events, Calls, Solutions, Products, Vendors,
+        Price Books, Quotes, Sales Orders, Purchase Orders, Invoices, custom
+        modules, Notes, Appointments, Appointments Rescheduled History, and
+        Services. Subform modules and multi-select lookup (MxN) linking modules
+        are also searchable by their module API names.
+
+        Required OAuth scopes:
+        `ZohoCRM.modules.{module_name}.{operation_type}` and
+        `ZohoSearch.securesearch.READ`.
+
+        Operation types: `ALL` (full access) or `READ` (get records).
+      parameters:
+        - $ref: "#/components/parameters/Module"
+        - $ref: "#/components/parameters/Criteria"
+        - $ref: "#/components/parameters/Email"
+        - $ref: "#/components/parameters/Phone"
+        - $ref: "#/components/parameters/Word"
+        - $ref: "#/components/parameters/Converted"
+        - $ref: "#/components/parameters/Approved"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Type"
+        - $ref: "#/components/parameters/Fields"
+      responses:
+        "200":
+          description: Matching records were found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchSuccessResponse"
+              examples:
+                searchByCriteria:
+                  summary: Search Leads by Created_Time between two datetimes
+                  value:
+                    data:
+                      - id: "554023000003701012"
+                        Company: ABC
+                        Full_Name: John Smith
+                        First_Name: John
+                        Last_Name: Smith
+                        Created_Time: "2024-02-19T18:30:23-11:00"
+                        Owner:
+                          name: Patricia Boyle
+                          id: "554023000000235011"
+                          email: p.boyle@zylker.com
+                    info:
+                      per_page: 200
+                      count: 1
+                      sort_by: id
+                      page: 1
+                      sort_order: desc
+                      more_records: false
+                searchByEmail:
+                  summary: Search Leads by email
+                  value:
+                    data:
+                      - id: "3652397000000415002"
+                        Email: newcrmapi@zoho.com
+                        Secondary_Email: newcrmapi@zoho.com
+                        Phone: "98883434559"
+                    info:
+                      per_page: 200
+                      count: 1
+                      page: 1
+                      more_records: false
+                searchByWord:
+                  summary: Global word search in Leads
+                  value:
+                    data:
+                      - id: "3652397000000562046"
+                        Last_Name: abc
+                        Full_Name: abc
+                      - id: "3652397000000538029"
+                        Company: abc
+                        First_Name: Test1
+                        Last_Name: Lead1
+                    info:
+                      per_page: 200
+                      count: 2
+                      page: 1
+                      more_records: false
+                searchWithFields:
+                  summary: Search Campaigns and return selected fields
+                  value:
+                    data:
+                      - Type: Trade Show
+                        Campaign_Name: CRM
+                        id: "3652397000002247003"
+                    info:
+                      per_page: 200
+                      count: 1
+                      page: 1
+                      more_records: false
+                searchSubform:
+                  summary: Search a subform module by Parent_Id
+                  value:
+                    data:
+                      - id: "5725767000005478001"
+                        Project_Name: CAD
+                        Expected_Budget: 70000
+                        Project_Type: Civil
+                        Parent_Id:
+                          name: Alice Brown
+                          id: "5725767000005442025"
+                    info:
+                      per_page: 200
+                      count: 1
+                      sort_by: id
+                      page: 1
+                      sort_order: desc
+                      more_records: false
+        "204":
+          description: |
+            No matching records, or the record is not yet searchable because of
+            indexing delay after a recent create or edit.
+        "400":
+          description: |
+            Bad request. Typical codes include `INVALID_DATA`, `INVALID_QUERY`,
+            `EXPECTED_PARAM_MISSING`, `LIMIT_REACHED`, `NOT_SUPPORTED`,
+            `INVALID_REQUEST_METHOD`, and `AUTHORIZATION_FAILED`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchErrorResponse"
+              examples:
+                invalidData:
+                  summary: Search value is too short or contains unsupported special characters
+                  value:
+                    code: INVALID_DATA
+                    message: The search value contains special characters or does not contain at least two characters
+                    status: error
+                invalidQuery:
+                  summary: Invalid operator, field API name, or value type
+                  value:
+                    code: INVALID_QUERY
+                    message: invalid query formed
+                    status: error
+                    details: {}
+                expectedParamMissing:
+                  summary: None of criteria, email, phone, or word was provided
+                  value:
+                    code: EXPECTED_PARAM_MISSING
+                    message: mandatory param missing
+                    status: error
+                limitReached:
+                  summary: Search result set exceeds 2,000 records
+                  value:
+                    code: LIMIT_REACHED
+                    message: Maximum response iteration limit reached
+                    status: error
+                notSupported:
+                  summary: Module is not supported for search
+                  value:
+                    code: NOT_SUPPORTED
+                    message: module not supported for search
+                    status: error
+                invalidRequestMethod:
+                  summary: HTTP method is not GET
+                  value:
+                    code: INVALID_REQUEST_METHOD
+                    message: The http request method type is not a valid one
+                    status: error
+                authorizationFailed:
+                  summary: User cannot read the module
+                  value:
+                    code: AUTHORIZATION_FAILED
+                    message: User does not have sufficient privilege to read module details.
+                    status: error
+        "401":
+          description: Unauthorized. Client is missing `ZohoSearch.securesearch.READ`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchErrorResponse"
+              example:
+                code: OAUTH_SCOPE_MISMATCH
+                message: Unauthorized
+                status: error
+        "403":
+          description: Permission denied to read records.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchErrorResponse"
+              example:
+                code: NO_PERMISSION
+                message: Permission denied to read
+                status: error
+        "404":
+          description: The request URL is incorrect.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchErrorResponse"
+              example:
+                code: INVALID_URL_PATTERN
+                message: Please check if the URL trying to access is a correct one
+                status: error
+        "500":
+          description: Unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchErrorResponse"
+              example:
+                code: INTERNAL_ERROR
+                message: Internal Server Error
+                status: error
+      security:
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.ALL
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Leads.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Contacts.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Accounts.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Deals.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Campaigns.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Tasks.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Cases.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Events.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Calls.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Solutions.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Products.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Vendors.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Quotes.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.Notes.READ
+            - ZohoSearch.securesearch.READ
+        - iam-oauth2-schema:
+            - ZohoCRM.modules.custom.READ
+            - ZohoSearch.securesearch.READ
+
+components:
+  parameters:
+    Module:
+      name: module
+      in: path
+      required: true
+      description: |
+        API name of the module whose records you want to search.
+
+        Possible module names: leads, accounts, contacts, users, deals,
+        campaigns, tasks, cases, events, calls, solutions, products, vendors,
+        pricebooks, quotes, salesorders, purchaseorders, invoices, custom,
+        notes, appointments, appointments_rescheduled_history, and services.
+
+        To search subform rows, use the subform module API name. To search
+        multi-select lookup (MxN) rows, use the linking module API name.
+      schema:
+        type: string
+        maxLength: 100
+      examples:
+        leads:
+          value: Leads
+        campaigns:
+          value: Campaigns
+        subform:
+          summary: Subform module
+          value: Project_Details
+        linkingModule:
+          summary: MxN linking module
+          value: EmpXSkills
+
+    Criteria:
+      name: criteria
+      in: query
+      required: false
+      description: |
+        Field-level search expression. URL-encode the value before sending.
+
+        Format:
+        `(({{field_API_name}}:{{operator}}:{{value}}) and/or ({{field_API_name}}:{{operator}}:{{value}}))`
+
+        Limits and behavior:
+        - Maximum of 10 criteria (same or different columns).
+        - Encrypted fields support only `equals`.
+        - For most field types, `equals` behaves like contains. `(Company:equals:ABC)`
+          matches "ABC" and "ABC Inc". This does not apply to picklist fields.
+        - `in` checks whether the field matches any value in a comma-separated
+          list, for example `(Full_Name:in:Patricia,Boyle,Kate)`. `in` supports
+          up to 100 values.
+        - Single-line values that contain `{ } [ ] ^ : - / ! ? * _ @` or space
+          may match similar-looking values. A search for
+          `equals:sales-team@zoho.com` can also return `sales_team@zoho.com`.
+        - Escape `(`, `)`, `,`, and a trailing `\` with a backslash, then
+          URL-encode. Example: `Burns,B` becomes `Burns\,B` then `Burns%5C%2CB`.
+        - DateTime values use ISO 8601 in the current user's time zone.
+
+        Supported data types: picklist, owner_lookup, user_lookup, lookup,
+        phone, email, date, datetime, text, textarea, integer, currency,
+        decimal, multiselectpicklist, bigint, percent, formula, website,
+        boolean, double.
+
+        Supported operators: equals, starts_with, in, not_equal, greater_equal,
+        greater_than, less_equal, less_than, between.
+
+        Operators by field type:
+        - Date, DateTime: equals, not_equal, greater_equal, greater_than, less_equal, less_than, between, in
+        - Integer, Currency, Decimal: equals, not_equal, greater_equal, greater_than, less_equal, less_than, between, in
+        - Boolean: equals, not_equal
+        - textarea: equals, not_equal, starts_with
+        - Lookup (user/owner): equals, not_equal, in
+        - Picklist, Autonumber: equals, not_equal, in
+        - Text, Email, Phone, Website: equals, not_equal, starts_with, in
+        - multiselectpicklist: equals, not_equal, in, starts_with
+        - bigint: equals, not_equal, greater_than, greater_equal, less_than, less_equal, between, in
+        - percent: equals, not_equal, greater_than, greater_equal, less_than, less_equal, between, in
+        - formula: operators follow the formula return type
+      schema:
+        type: string
+        maxLength: 4096
+      examples:
+        companyAndFirstName:
+          summary: Company contains ABC and First_Name starts with M
+          value: ((Company:equals:ABC)and(First_Name:starts_with:M))
+        createdTimeBetween:
+          summary: Created_Time range (encode before sending)
+          value: Created_Time:between:2024-02-01T18:52:56+00:00,2024-02-20T18:52:56+00:00
+        campaignName:
+          value: Campaign_Name:equals:CRM
+        escapedComma:
+          summary: Escape comma in Last_Name
+          value: ((Last_Name:equals:Burns\,B)and(First_Name:starts_with:M))
+        subformWithParent:
+          value: ((Expected_Budget:greater_equal:40000)and(Parent_Id:equals:5725767000005442025))
+        mxnLinking:
+          value: ((Secondary_Email:equals:patricia@mail.com)and(Skills:equals:Content_Marketing))
+
+    Email:
+      name: email
+      in: query
+      required: false
+      description: |
+        Search across all email fields in the specified module.
+      schema:
+        type: string
+        format: email
+        maxLength: 256
+      example: newcrmapi@zoho.com
+
+    Phone:
+      name: phone
+      in: query
+      required: false
+      description: |
+        Search across all phone fields in the specified module.
+      schema:
+        type: string
+        maxLength: 50
+      example: "98883434559"
+
+    Word:
+      name: word
+      in: query
+      required: false
+      description: |
+        Global search within the specified module. Returns records that match
+        the term across multiple fields.
+      schema:
+        type: string
+        maxLength: 1024
+      example: abc
+
+    Converted:
+      name: converted
+      in: query
+      required: false
+      description: |
+        Filter converted records. Default is `false`.
+      schema:
+        type: string
+        default: "false"
+        enum:
+          - "false"
+          - "true"
+          - both
+      examples:
+        nonConverted:
+          summary: Only non-converted records
+          value: "false"
+        convertedOnly:
+          summary: Only converted records
+          value: "true"
+        all:
+          summary: Converted and non-converted records
+          value: both
+
+    Approved:
+      name: approved
+      in: query
+      required: false
+      description: |
+        Filter approved records. Default is `true`.
+      schema:
+        type: string
+        default: "true"
+        enum:
+          - "true"
+          - "false"
+          - both
+      examples:
+        approvedOnly:
+          value: "true"
+        unapprovedOnly:
+          value: "false"
+        all:
+          value: both
+
+    Page:
+      name: page
+      in: query
+      required: false
+      description: |
+        Page number to fetch. Default is 1. Combined with `per_page`, this
+        controls which slice of the match set is returned. Example: `page=2`
+        and `per_page=200` returns records 201-400.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        default: 1
+      example: 1
+
+    PerPage:
+      name: per_page
+      in: query
+      required: false
+      description: |
+        Number of records to return per page. Default and maximum is 200.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 200
+      example: 200
+
+    Type:
+      name: type
+      in: query
+      required: false
+      description: |
+        Filter user type. Supported only for the Users module.
+      schema:
+        type: string
+        enum:
+          - AllUsers
+          - ActiveUsers
+          - DeactiveUsers
+          - ConfirmedUsers
+          - ConfirmedReportingUsers
+          - NotConfirmedUsers
+          - DeletedUsers
+          - ActiveConfirmedUsers
+          - AdminUsers
+          - ActiveConfirmedAdmins
+          - CurrentUser
+      example: ActiveUsers
+
+    Fields:
+      name: fields
+      in: query
+      required: false
+      description: |
+        Comma-separated field API names to include in the response. Shown in
+        the official Search Records samples (for example
+        `fields=Campaign_Name,Type`).
+      schema:
+        type: string
+        maxLength: 1024
+      example: Campaign_Name,Type
+
+  schemas:
+    SearchSuccessResponse:
+      type: object
+      description: Successful search response containing matching records and pagination info.
+      additionalProperties: false
+      properties:
+        data:
+          type: array
+          maxItems: 200
+          description: Matching records. Field set depends on the module and the `fields` parameter.
+          items:
+            $ref: "#/components/schemas/SearchRecord"
+        info:
+          $ref: "#/components/schemas/SearchInfo"
+
+    SearchRecord:
+      type: object
+      description: |
+        A single matching record. Includes standard and custom fields for the
+        requested module. HIPAA-restricted health fields are returned as null
+        when Restrict Data access through API is enabled.
+
+        `Full_Name` is a read-only concatenation of First Name and Last Name,
+        available only in Leads, Contacts, and Users.
+      additionalProperties: true
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          format: int64
+          description: Unique identifier of the record.
+        Owner:
+          $ref: "#/components/schemas/UserLookup"
+        Created_By:
+          $ref: "#/components/schemas/UserLookup"
+        Modified_By:
+          $ref: "#/components/schemas/UserLookup"
+        Created_Time:
+          type: string
+          format: date-time
+          description: Timestamp when the record was created.
+        Modified_Time:
+          type: string
+          format: date-time
+          description: Timestamp when the record was last modified.
+        Full_Name:
+          type: string
+          description: Concatenated First Name and Last Name. Read-only. Leads, Contacts, and Users only.
+        Parent_Id:
+          $ref: "#/components/schemas/Lookup"
+        Layout:
+          $ref: "#/components/schemas/Lookup"
+        Tag:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        $editable:
+          type: boolean
+        $approval_state:
+          type: string
+        $sharing_permission:
+          type: string
+        Record_Status__s:
+          type: string
+
+    UserLookup:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        id:
+          type: string
+          format: int64
+        email:
+          type: string
+          format: email
+          maxLength: 256
+
+    Lookup:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 256
+        id:
+          type: string
+          format: int64
+
+    SearchInfo:
+      type: object
+      description: Pagination metadata for the current search page.
+      additionalProperties: false
+      properties:
+        page:
+          type: integer
+          format: int32
+          description: Current page number.
+        per_page:
+          type: integer
+          format: int32
+          description: Number of records requested per page.
+        count:
+          type: integer
+          format: int32
+          description: Number of records returned in this page.
+        more_records:
+          type: boolean
+          description: Whether another page of matches is available.
+        sort_by:
+          type: string
+          description: Field used to sort results. Search commonly sorts by `id`.
+        sort_order:
+          type: string
+          enum:
+            - asc
+            - desc
+
+    SearchErrorResponse:
+      type: object
+      description: Error payload returned by the Search Records API.
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - status
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code.
+          enum:
+            - INVALID_DATA
+            - INVALID_QUERY
+            - EXPECTED_PARAM_MISSING
+            - LIMIT_REACHED
+            - NOT_SUPPORTED
+            - INVALID_REQUEST_METHOD
+            - AUTHORIZATION_FAILED
+            - OAUTH_SCOPE_MISMATCH
+            - NO_PERMISSION
+            - INVALID_URL_PATTERN
+            - INTERNAL_ERROR
+        message:
+          type: string
+          maxLength: 1024
+          description: Human-readable explanation of the error.
+        status:
+          type: string
+          enum:
+            - error
+        details:
+          type: object
+          additionalProperties: true
+          description: Extra context for the failed value, field, or operator.
+
+    CriteriaOperator:
+      type: string
+      description: Operators allowed in the `criteria` parameter.
+      enum:
+        - equals
+        - starts_with
+        - in
+        - not_equal
+        - greater_equal
+        - greater_than
+        - less_equal
+        - less_than
+        - between
+
+    CriteriaDataType:
+      type: string
+      description: Field data types that can be used in `criteria`.
+      enum:
+        - picklist
+        - owner_lookup
+        - user_lookup
+        - lookup
+        - phone
+        - email
+        - date
+        - datetime
+        - text
+        - textarea
+        - integer
+        - currency
+        - decimal
+        - multiselectpicklist
+        - bigint
+        - percent
+        - formula
+        - website
+        - boolean
+        - double
+
+  securitySchemes:
+    iam-oauth2-schema:
+      type: oauth2
+      description: |
+        Header: `Authorization: Zoho-oauthtoken {token}`.
+
+        Search requires a module scope
+        (`ZohoCRM.modules.{module_name}.READ` or `.ALL`) and
+        `ZohoSearch.securesearch.READ`.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://accounts.zoho.com/oauth/v2/auth
+          tokenUrl: https://accounts.zoho.com/oauth/v2/token
+          refreshUrl: https://accounts.zoho.com/oauth/v2/token
+          scopes:
+            ZohoSearch.securesearch.READ: Required scope to perform a secure record search
+            ZohoCRM.modules.ALL: Full access to all modules
+            ZohoCRM.modules.READ: Read access to all modules
+            ZohoCRM.modules.Leads.READ: Read access to Leads
+            ZohoCRM.modules.Contacts.READ: Read access to Contacts
+            ZohoCRM.modules.Accounts.READ: Read access to Accounts
+            ZohoCRM.modules.Deals.READ: Read access to Deals
+            ZohoCRM.modules.Campaigns.READ: Read access to Campaigns
+            ZohoCRM.modules.Tasks.READ: Read access to Tasks
+            ZohoCRM.modules.Cases.READ: Read access to Cases
+            ZohoCRM.modules.Events.READ: Read access to Events
+            ZohoCRM.modules.Calls.READ: Read access to Calls
+            ZohoCRM.modules.Solutions.READ: Read access to Solutions
+            ZohoCRM.modules.Products.READ: Read access to Products
+            ZohoCRM.modules.Vendors.READ: Read access to Vendors
+            ZohoCRM.modules.Quotes.READ: Read access to Quotes
+            ZohoCRM.modules.Notes.READ: Read access to Notes
+            ZohoCRM.modules.custom.READ: Read access to custom modules
+
+x-zoho-search-notes:
+  parameter_priority:
+    - criteria
+    - email
+    - phone
+    - word
+  limits:
+    max_criteria: 10
+    max_in_values: 100
+    max_records_per_page: 200
+    max_searchable_records: 2000
+  indexing_delay: Newly created or edited records may return HTTP 204 until indexed. Use the Query API for immediate reads.
+  hipaa: Sensitive health-field values are null when Restrict Data access through API is enabled in compliance settings.
+  related_docs:
+    subforms: https://www.zoho.com/crm/developer/docs/api/v8/search-records.html
+    mxn: https://www.zoho.com/crm/developer/docs/api/v8/search-records.html
+    query_api: https://www.zoho.com/crm/developer/docs/api/v8/api-references.html
+
+x-zoho-sample-requests:
+  criteria_datetime: |
+    GET https://www.zohoapis.com/crm/v8/Leads/search?criteria=Created_Time%3Abetween%3A2024-02-01T18%3A52%3A56%2B00%3A00%2C2024-02-20T18%3A52%3A56%2B00%3A00
+    Authorization: Zoho-oauthtoken {token}
+  email: |
+    GET https://www.zohoapis.com/crm/v8/Leads/search?email=newcrmapi@zoho.com
+    Authorization: Zoho-oauthtoken {token}
+  phone: |
+    GET https://www.zohoapis.com/crm/v8/Leads/search?phone=98883434559
+    Authorization: Zoho-oauthtoken {token}
+  word: |
+    GET https://www.zohoapis.com/crm/v8/Leads/search?word=abc
+    Authorization: Zoho-oauthtoken {token}
+  single_criterion_with_fields: |
+    GET https://www.zohoapis.com/crm/v8/Campaigns/search?criteria=Campaign_Name:equals:CRM&fields=Campaign_Name,Type
+    Authorization: Zoho-oauthtoken {token}
+  subform: |
+    GET https://www.zohoapis.com/crm/v8/Project_Details/search?criteria=Expected_Budget:greater_equal:40000
+    Authorization: Zoho-oauthtoken {token}
+  subform_parent: |
+    GET https://www.zohoapis.com/crm/v8/Project_Details/search?criteria=((Expected_Budget:greater_equal:40000)and(Parent_Id:equals:5725767000005442025))
+    Authorization: Zoho-oauthtoken {token}
+  mxn: |
+    GET https://www.zohoapis.com/crm/v8/EmpXSkills/search?criteria=((Secondary_Email:equals:patricia@mail.com)and(Skills:equals:Content_Marketing))
+    Authorization: Zoho-oauthtoken {token}
