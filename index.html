@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>jQuery Recursive Function Demo</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <h1>Basic recursive function in jQuery</h1>
+    <p>
+      Click a button to walk a nested list with a recursive jQuery function.
+      Each call handles the current node, then calls itself for child lists.
+    </p>
+
+    <section class="demo">
+      <div class="tree-panel">
+        <h2>Nested list</h2>
+        <ul id="tree">
+          <li>
+            Fruit
+            <ul>
+              <li>Apple</li>
+              <li>
+                Citrus
+                <ul>
+                  <li>Orange</li>
+                  <li>Lemon</li>
+                </ul>
+              </li>
+              <li>Banana</li>
+            </ul>
+          </li>
+          <li>
+            Vegetables
+            <ul>
+              <li>Carrot</li>
+              <li>Spinach</li>
+            </ul>
+          </li>
+          <li>Herbs</li>
+        </ul>
+      </div>
+
+      <div class="output-panel">
+        <h2>Walk log</h2>
+        <ol id="log"></ol>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button id="walk-tree" type="button">Walk the tree</button>
+      <button id="clear-log" type="button">Clear log</button>
+    </div>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="js/recursive.js"></script>
+</body>
+</html>
