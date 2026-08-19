@@ -1,0 +1,513 @@
+openapi: 3.0.1
+info:
+  title: Zoho CRM Insert Records API
+  description: >
+    Add new entities or records in a Zoho CRM module using the Records API (v8).
+    You can insert up to 100 records in a single API call. Use only Field API
+    names in the input (from the Fields Metadata API or Setup > Developer Hub >
+    APIs and SDKs > API Names). Duplicates are checked on every insert based on
+    unique fields. When inserting multiple records, the response array keeps the
+    same order as the input so each result can be mapped to its record.
+
+    Supported modules: Leads, Accounts, Contacts, Deals, Campaigns, Tasks,
+    Cases, Meetings, Calls, Solutions, Products, Vendors, Price Books, Quotes,
+    Sales Orders, Purchase Orders, Invoices, Appointments, Appointments
+    Rescheduled History, Services, and Custom.
+
+    System-defined mandatory fields:
+    - Leads, Contacts: Last_Name
+    - Accounts: Account_Name
+    - Deals: Deal_Name, Stage; Pipeline when pipelines are enabled
+    - Tasks: Subject
+    - Calls: Subject, Call_Type, Call_Start_Time, Call_Duration
+    - Events: Event_Title, Start_DateTime, Remind_At, End_DateTime
+    - Products: Product_Name
+    - Quotes: Subject, Quoted_Items
+    - Invoices: Subject, Invoiced_Items
+    - Campaigns: Campaign_Name
+    - Vendors: Vendor_Name
+    - Price Books: Price_Book_Name, Pricing_Details
+    - Cases: Case_Origin, Status, Subject
+    - Solutions: Solution_Title
+    - Purchase Orders: Subject, Vendor_Name, Purchased_Items
+    - Sales Orders: Subject, Ordered_Items
+
+    Also include any user-defined mandatory fields for the target layout.
+  version: 1.0.0
+  contact:
+    url: https://www.zoho.com/crm/developer/docs/api/v8/insert-records.html
+
+servers:
+  - url: https://www.zohoapis.com/crm/v8
+    description: Zoho CRM API v8 (US data center). Replace the domain for other DCs
+      (zohoapis.eu, zohoapis.in, zohoapis.com.au, zohoapis.jp, zohoapis.ca).
+
+security:
+  - OAuth2:
+      - ZohoCRM.modules.ALL
+
+paths:
+  /{module_api_name}:
+    post:
+      summary: Insert records into a CRM module
+      operationId: insertRecords
+      description: |
+        POST /{module_api_name} — create one or more records in the specified module.
+
+        Rules:
+        - Maximum 100 records per call.
+        - For a single record, send one JSON object in `data`.
+        - Field values must not exceed the field's maximum length (INVALID_DATA otherwise).
+        - Use Field API names only.
+        - If `trigger` is omitted, related automations run. Pass `trigger: []` to skip workflows.
+        - Allowed trigger values: workflow, approval, blueprint, pathfinder, orchestration.
+        - Set `$approved` to false to create the record in approval mode (common for web-form leads/contacts).
+        - Provide `lar_id` parallel to `data` to fire an assignment rule.
+        - Provide `Layout.id` to apply layout-specific mandatory fields and ignore fields not on that layout.
+        - Inbound/Outbound call duration cannot be zero.
+        - Multiselect lookup association fails with RECORD_LOCKED if the dependent record is locked.
+        - Partial success returns HTTP 207; each item in `data` has its own status in input order.
+
+        Field type formats:
+        - Single Line: string, up to 255 characters
+        - Multi Line: string; small up to 2000, large up to 32000
+        - Email: valid email address
+        - Phone: string, typically up to 30 characters
+        - Picklist: string (existing or new value)
+        - Multi-select picklist: string array
+        - Date: yyyy-MM-dd
+        - Date/Time: yyyy-MM-ddTHH:mm:ss±HH:mm (ISO 8601, current user's timezone)
+        - Number: integer, up to 9 digits
+        - Currency / Decimal: number; up to 16 digits before decimal, 9 after
+        - Percent: number, up to 5 digits
+        - Long Integer: string of up to 18 digits
+        - Checkbox: boolean
+        - URL: valid URL
+        - Lookup / User: object with `id` (and optional `name`)
+        - Image_Upload / File_Upload: array of `{ File_Id__s }` from the Files API
+      parameters:
+        - name: module_api_name
+          in: path
+          required: true
+          description: >
+            API name of the module to insert into. Examples: Leads, Contacts,
+            Accounts, Deals, Campaigns, Tasks, Cases, Events, Calls, Solutions,
+            Products, Vendors, Price_Books, Quotes, Sales_Orders,
+            Purchase_Orders, Invoices, Appointments,
+            Appointments_Rescheduled_History, Services, Notes, or a custom
+            module API name.
+          schema:
+            type: string
+            example: Leads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InsertRecordsInput'
+            examples:
+              leads:
+                summary: Insert two leads with layout rules
+                value:
+                  data:
+                    - Layout:
+                        id: "554023000002734009"
+                      Lead_Source: Employee Referral
+                      Company: ABC
+                      Last_Name: Daly
+                      First_Name: Paul
+                      Email: p.daly@zylker.com
+                      State: Texas
+                    - Layout:
+                        id: "554023000002734009"
+                      Lead_Source: Employee Referral
+                      Company: ABC
+                      Last_Name: Dolan
+                      First_Name: Brian
+                      Email: brian@villa.com
+                      State: Texas
+                  apply_feature_execution:
+                    - name: layout_rules
+                  skip_feature_execution:
+                    - name: cadences
+                  trigger:
+                    - approval
+                    - workflow
+                    - blueprint
+                    - pathfinder
+                    - orchestration
+              deals:
+                summary: Insert a deal with pipeline, uploads, and lookups
+                value:
+                  data:
+                    - Deal_Name: Insert
+                      Stage: Qualification
+                      Pipeline: Standard (Standard)
+                      Image_Upload:
+                        - File_Id__s: 2cxxxxxxxxxxxx2fa
+                      File_Upload:
+                        - File_Id__s: 2cxxxxxxxxxxxx4fc
+                      Listings:
+                        - Interested_Listings:
+                            id: "3652397000001978005"
+                      Multi_user:
+                        - Multi_user:
+                            name: Patricia Boyle
+                            id: "3652397000000186017"
+              quotes:
+                summary: Insert a quote with line items
+                value:
+                  data:
+                    - Subject: quote v6
+                      $line_tax:
+                        - percentage: 1.5
+                          name: Common Tax
+                      Quoted_Items:
+                        - Product_Name:
+                            name: ZCRM_Product
+                            id: "3652397000000416001"
+                          Quantity: 100
+                          Discount: 0
+                          Price_Book_Name:
+                            id: "3652397000000491235"
+                            name: Price Book 1
+                          Description: description
+                          Line_Tax:
+                            - percentage: 10
+                              name: Sales Tax
+                            - percentage: 1
+                              name: Vat
+              calls:
+                summary: Insert a completed outbound call
+                value:
+                  data:
+                    - Who_Id:
+                        name: Patricia Boyle
+                        id: "3652397000000649013"
+                      Description: Discussion ZCRM
+                      Call_Start_Time: "2021-02-23T13:30:00+05:30"
+                      Subject: Discussion
+                      Call_Type: Outbound
+                      Outbound_Call_Status: Completed
+                      Call_Duration: "10:00"
+                      Call_Purpose: Administrative
+              events:
+                summary: Insert a recurring meeting
+                value:
+                  data:
+                    - Event_Title: New Meeting
+                      All_day: false
+                      Start_DateTime: "2023-05-20T09:00:00+05:30"
+                      End_DateTime: "2023-05-20T10:00:00+05:30"
+                      Participants:
+                        - name: John
+                          type: contact
+                          participant: "5545974000002858122"
+                        - type: email
+                          Email: patricia.boyle@zylker.com
+                      Who_Id:
+                        name: Christopher
+                        id: "5545974000002755004"
+                      What_Id:
+                        name: Mega Deal
+                        id: "5545974000002755007"
+                      $se_module: Deals
+                      Remind_At:
+                        - unit: 15
+                          period: minutes
+                        - unit: 5
+                          period: minutes
+                      Recurring_Activity:
+                        RRULE: FREQ=DAILY;INTERVAL=1;DTSTART=2023-05-20;UNTIL=2023-05-28
+              tasks:
+                summary: Insert a recurring task with reminder
+                value:
+                  data:
+                    - What_Id:
+                        id: "3652397000006067001"
+                      $se_module: Leads
+                      Status: In Progress
+                      Send_Notification_Email: true
+                      send_notification: true
+                      Subject: Subject
+                      Recurring_Activity:
+                        RRULE: FREQ=DAILY;INTERVAL=1;DTSTART=2022-04-06;UNTIL=2022-04-12
+                      Remind_At:
+                        ALARM: ACTION=EMAIL;TRIGGER=-P1D;TRIGGER_TIME=22:52
+      responses:
+        "201":
+          description: All records created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsertRecordsResponse'
+              example:
+                data:
+                  - code: SUCCESS
+                    details:
+                      Modified_Time: "2023-05-10T01:10:47-07:00"
+                      Modified_By:
+                        name: Patricia Boyle
+                        id: "5725767000000411001"
+                      Created_Time: "2023-05-10T01:10:47-07:00"
+                      id: "5725767000000524157"
+                      Created_By:
+                        name: Patricia Boyle
+                        id: "5725767000000411001"
+                      $approval_state: approved
+                    message: record added
+                    status: success
+        "207":
+          description: >
+            Multi-Status. Used for partial success or mixed success/failure when
+            inserting multiple records. Record-level results stay in input order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsertRecordsResponse'
+        "400":
+          description: >
+            Bad request. Common codes include INVALID_MODULE, INVALID_DATA,
+            MANDATORY_NOT_FOUND, DUPLICATE_DATA, LIMIT_EXCEEDED, RECORD_LOCKED,
+            DEPENDENT_FIELD_MISSING, DEPENDENT_MISMATCH, DEPENDENT_SERVICE_ERROR,
+            MULTIPLE_OR_MULTI_ERRORS, AUTHORIZATION_FAILED, and
+            INVALID_REQUEST_METHOD.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "401":
+          description: >
+            Unauthorized (OAUTH_SCOPE_MISMATCH). The client needs
+            ZohoCRM.modules.{module_name}.CREATE or ZohoCRM.modules.ALL.
+        "403":
+          description: Forbidden (NO_PERMISSION). The user cannot add records.
+        "404":
+          description: Not found (INVALID_URL_PATTERN). Check the request URL.
+        "429":
+          description: Too many requests. API rate limit exceeded.
+        "500":
+          description: Internal server error.
+      security:
+        - OAuth2:
+            - ZohoCRM.modules.ALL
+
+components:
+  schemas:
+    InsertRecordsInput:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          description: >
+            Records to create. One object per record. Maximum 100 items.
+            Keys must be Field API names for the target module, plus optional
+            system keys such as Layout, $approved, $se_module, Image_Upload,
+            and File_Upload.
+          minItems: 1
+          maxItems: 100
+          x-zia-agent-param-type: dynamic
+          items:
+            $ref: '#/components/schemas/RecordInput'
+        trigger:
+          type: array
+          description: >
+            Automation actions to run after insert. Omit to run default
+            automations. Pass an empty array to skip workflows.
+          items:
+            type: string
+            enum:
+              - workflow
+              - approval
+              - blueprint
+              - pathfinder
+              - orchestration
+        apply_feature_execution:
+          type: array
+          description: >
+            Features to apply while creating the record. Place this key
+            parallel to `data`. `layout_rules` enforces "Set Mandatory Field"
+            layout rules. `criteria_validation_rule` evaluates validation
+            rules; multiple failures return MULTIPLE_OR_MULTI_ERRORS.
+          items:
+            $ref: '#/components/schemas/FeatureExecution'
+        skip_feature_execution:
+          type: array
+          description: >
+            Features to skip during insert. Place this key parallel to `data`.
+            The only supported name is `cadences`.
+          items:
+            $ref: '#/components/schemas/SkipFeatureExecution'
+        lar_id:
+          type: string
+          description: >
+            Assignment rule ID to trigger on insert. Supported for Leads,
+            Contacts, Deals, Accounts, Tasks, Cases, and Custom. Get IDs from
+            the Get Assignment Rules API. Must be provided parallel to `data`.
+
+    RecordInput:
+      type: object
+      description: >
+        A single record. Include every system-defined and layout-defined
+        mandatory field for the module. Additional Field API names are allowed.
+      additionalProperties: true
+      properties:
+        Layout:
+          $ref: '#/components/schemas/IdNameRef'
+          description: Layout to use for mandatory-field checks and field processing.
+        $approved:
+          type: boolean
+          description: Set false to create the record in approval mode.
+        $wizard_connection_path:
+          type: array
+          description: >
+            Wizard connection IDs in traversal order (from Get Wizards
+            `containers[].connections`).
+          items:
+            type: string
+        Wizard:
+          type: string
+          description: Wizard ID in which to create the record.
+        $se_module:
+          type: string
+          description: >
+            Module API name of the related record in What_Id. Required when
+            What_Id is set (Calls, Events, Tasks).
+        Pipeline:
+          type: string
+          description: Deal pipeline name. Mandatory when pipelines are enabled.
+        Image_Upload:
+          type: array
+          description: Image upload field. Each item needs File_Id__s from the Files API.
+          items:
+            $ref: '#/components/schemas/FileRef'
+        File_Upload:
+          type: array
+          description: File upload field. Each item needs File_Id__s from the Files API.
+          items:
+            $ref: '#/components/schemas/FileRef'
+
+    IdNameRef:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique record, layout, or user ID.
+        name:
+          type: string
+          description: Display name (optional for most lookups).
+
+    FileRef:
+      type: object
+      required:
+        - File_Id__s
+      properties:
+        File_Id__s:
+          type: string
+          description: File ID returned by the Files API.
+
+    FeatureExecution:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          enum:
+            - layout_rules
+            - criteria_validation_rule
+
+    SkipFeatureExecution:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          enum:
+            - cadences
+
+    InsertRecordsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordActionResult'
+
+    RecordActionResult:
+      type: object
+      properties:
+        code:
+          type: string
+          description: SUCCESS or an error code such as INVALID_DATA or DUPLICATE_DATA.
+        status:
+          type: string
+          description: success or error.
+        message:
+          type: string
+          example: record added
+        details:
+          type: object
+          additionalProperties: true
+          properties:
+            id:
+              type: string
+              description: ID of the created record.
+            Created_Time:
+              type: string
+              format: date-time
+            Modified_Time:
+              type: string
+              format: date-time
+            Created_By:
+              $ref: '#/components/schemas/IdNameRef'
+            Modified_By:
+              $ref: '#/components/schemas/IdNameRef'
+            $approval_state:
+              type: string
+              example: approved
+
+    ErrorResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              status:
+                type: string
+                example: error
+              message:
+                type: string
+              details:
+                type: object
+                additionalProperties: true
+                description: >
+                  Extra error context. For DUPLICATE_DATA this includes the
+                  unique field API name and the existing record module/id.
+
+  securitySchemes:
+    OAuth2:
+      type: oauth2
+      description: >
+        OAuth 2.0 access token sent as Authorization: Zoho-oauthtoken {token}.
+        Required scopes: ZohoCRM.modules.ALL, or
+        ZohoCRM.modules.{module_name}.CREATE (or WRITE / ALL).
+      flows:
+        authorizationCode:
+          authorizationUrl: https://accounts.zoho.com/oauth/v2/auth
+          tokenUrl: https://accounts.zoho.com/oauth/v2/token
+          scopes:
+            ZohoCRM.modules.ALL: Full access to all CRM modules
+            ZohoCRM.modules.leads.CREATE: Create records in Leads
+            ZohoCRM.modules.contacts.CREATE: Create records in Contacts
+            ZohoCRM.modules.accounts.CREATE: Create records in Accounts
+            ZohoCRM.modules.deals.CREATE: Create records in Deals
+            ZohoCRM.modules.products.CREATE: Create records in Products
+            ZohoCRM.modules.solutions.CREATE: Create records in Solutions
